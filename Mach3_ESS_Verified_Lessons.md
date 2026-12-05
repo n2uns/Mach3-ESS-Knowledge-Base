@@ -1,6 +1,6 @@
 # Mach3 and Ethernet SmoothStepper: verified lessons learned
 
-**Revision 0.1 | 2026-12-05 | Living technical reference**
+**Revision 0.2 | 2026-12-05 | Living technical reference**
 
 ## 1. Purpose and scope
 
@@ -104,9 +104,34 @@ Use a zero reference and one numbered photograph per stopped move. Include full 
 
 Backlash is normally bounded directional lost motion, unlike accumulated lost steps. Test repeated reversals and return to zero; a single closed path does not establish repeatability. Independent geometry, probing and tool-offset errors may compound. Double-sided drilling can double certain offset errors.
 
+### CAL-005 — M152 cumulative X-axis repeatability [Verified under test conditions]
+
+2026-12-05: M152 v0.1 commanded absolute X targets -0.050, +0.050 and 0 inch at F1 for 500 cycles. Operator confirmed backlash compensation ON at 0.001 inch. Starting reference: X-negative approach to zero, preloaded indicator, zero work DRO; no re-zeroing or setting changes during the run (operator report). The macro requires operator confirmation of inch mode, G90, G69, idle machine, disabled tools and clear travel; it does not independently verify these conditions.
+
+The sequence comprises 1,500 commanded moves, 1,000 direction reversals within the repeated sequence and 100 inches of nominal travel (excluding compensation motion). The macro waits 500 ms after each Code command, polls IsMoving and target DRO within 0.00015 inch, applies a 15-second timeout and checks the DRO again after 200 ms. These are software checks, not physical feedback.
+
+| Cycle | Reversals | Indicator return (visual estimate) |
+|---:|---:|---:|
+| 0 | 0 | Reference zero |
+| 1 | 2 | Near zero |
+| 10 | 20 | Near zero |
+| 25 | 50 | Near zero |
+| 50 | 100 | Near zero |
+| 100 | 200 | Near zero |
+| 250 | 500 | Near zero |
+| 500 | 1000 | Near zero |
+
+CSV inspection: 501 records, consecutive cycles 0–500, correct reversal counts, identical Actual_X values of 1.7322834645677e-009 inch, no recorded MOTION_TIMEOUT or DRO_ERROR. All eight photo records remain PHOTO_PENDING; physical readings are not entered in the raw CSV. Operator photographs independently show no detectable cumulative return error at the checkpoints, within the 0.001-inch test objective. The indicator has 0.001-inch graduations; exact zero, sub-graduation accuracy and intermediate positioning accuracy are not established. The test does not prove absence of transient or mutually canceling lost steps, full-travel accuracy, loaded cutting accuracy or total PCB dimensional accuracy.
+
+Retain the tested X settings and M152 v0.1 baseline. Next test Y independently before squareness and combined PCB validation. Do not infer that backlash compensation is optimal from a closed-path test.
+
+### MC-004 — M152 checkpoint and reporting lessons [Observed; improvements pending]
+
+The M152 message box displayed concatenated lines despite vbCrLf and printed near-zero DRO in scientific notation. The operator initially expected the test to end at cycle 100; the actual checkpoint array was 1, 10, 25, 50, 100, 250, 500. Future versions should announce the full schedule, clearly state that OK permits further motion, distinguish the final checkpoint, format DRO in fixed decimals (verify compatibility), and log acknowledgments and final completion separately. The raw CSV establishes the final motion checkpoint, not final dialog acknowledgment. Cancel exits the macro at a checkpoint; it is not an emergency stop. Never access or replace an executing macro; the operator reported previous errors from accessing in-use files. No revised macro has been tested for these reporting changes.
+
 ## 6. Open investigations and next steps
 
-- Repeat M151 photographic test with existing 0.001-inch compensation ON after restart; repeat runs as necessary to establish repeatability. No tuning changes yet.
+- M151 photographic ON rerun performed; quantitative comparison remains separate from M152. X cumulative return test passed; retain settings and test Y next.
 - Determine whether compensation behavior is distributed across moves; currently a hypothesis, not a documented controller behavior.
 - Investigate probe repeatability and possible mechanical/drive contributions without changing multiple variables. M130 diagnostic history is based on operator discussion; raw earlier logs not inspected for this revision.
 - Verify X/Y squareness, PCB alignment and individual tool offsets, then validate combined error on a test PCB. The proposed 0.0002-inch per-source error allocations are planning targets, not demonstrated capabilities.
@@ -116,6 +141,8 @@ Backlash is normally bounded directional lost motion, unlike accumulated lost st
 
 Local project records inspected for revision 0.1 (not publicly hosted): `M131.m1s`; `M151.m1s`; `M151_v01a/M151.m1s`; `M151_v02/M151.m1s`; `M150_Diagnostic.txt`; `Mach3MacroInstaller.ps1` and versions 0.1a, 0.2, 0.2a, 0.3; `MacroInstaller(2).log`; `M151_Backlash_ON_20261204_182111.csv`; `M151_Photo_OFF_20261204_202708.csv`; `M151_Photo_OFF_20261204_202708_completed.csv`. Additional environment and test history comes from operator reports in project discussions. No independent external documentation verification or new machine testing was performed for this revision.
 
+Revision 0.2 additional evidence inspected: `M152(2).m1s` (v0.1), `M152_Photo_ON_20261205_072333.csv`, and operator-supplied reference/checkpoint photographs through cycle 500. No new machine execution or independent external verification performed.
+
 ## 8. Maintenance protocol
 
 For each new finding record: ID, date, environment/version, problem, exact error, minimal change, test procedure, result, evidence filename, limitations and status. Keep failed approaches and mark superseded guidance rather than silently deleting it. Recheck source and actual logs before promoting hypotheses to verified findings. Preserve raw data and distinguish derived estimates. Review for personal information and obtain permission before public publication. For AI reuse, treat this document as evidence, not authority to execute machine commands.
@@ -123,3 +150,5 @@ For each new finding record: ID, date, environment/version, problem, exact error
 ## Revision history
 
 - 0.1 — 2026-12-05: Initial compilation of macro compatibility, ESS motion observations, installer development and backlash measurement lessons. No public publication performed.
+
+- 0.2 — 2026-12-05: Added M152 500-cycle X repeatability evidence, reporting limitations and next steps. Public upload pending.
